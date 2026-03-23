@@ -1,0 +1,226 @@
+Aqui está a documentação completa dos endpoints que você precisa construir.
+
+📌 Considerações Gerais
+Autenticação: Assuma que todos os endpoints (exceto Login e Registro) exigem um header de autorização: Authorization: Bearer <token>.
+Base URL: Exemplo: https://api.seubackend.com/v1
+Content-Type: application/json
+
+👤 1. Autenticação e Usuários
+
+1.1. Registrar Usuário
+Endpoint: POST /auth/register
+Body:
+code
+JSON
+{
+  "name": "João Silva",
+  "email": "joao@email.com",
+  "password": "sua_senha_aqui" // O frontend atual não tem campo de senha, mas você deve exigir no backend
+}
+Retorno (201 Created):
+code
+JSON
+{
+  "token": "jwt_token_aqui",
+  "user": {
+    "id": "u-123",
+    "name": "João Silva",
+    "email": "joao@email.com"
+  }
+}
+
+1.2. Login
+Endpoint: POST /auth/login
+Body:
+code
+JSON
+{
+  "email": "joao@email.com",
+  "password": "sua_senha_aqui"
+}
+Retorno (200 OK): (Mesmo formato do Register)
+
+1.3. Buscar Usuário por Email (Usado para convites)
+Endpoint: GET /users?email=joao@email.com
+Retorno (200 OK):
+code
+JSON
+[
+  {
+    "id": "u-123",
+    "name": "João Silva",
+    "email": "joao@email.com"
+  }
+]
+
+👥 2. Grupos (Groups)
+
+
+2.1. Listar Grupos do Usuário Logado
+Endpoint: GET /groups
+Retorno (200 OK):
+code
+JSON
+[
+  {
+    "id": "g-123",
+    "name": "Casa da Praia",
+    "members": [
+      { "id": "u-123", "name": "João Silva", "email": "joao@email.com" }
+    ],
+    "adminIds": ["u-123"]
+  }
+]
+
+2.2. Criar Grupo
+Endpoint: POST /groups
+Body:
+code
+JSON
+{
+  "name": "Casa da Praia"
+}
+Retorno (201 Created): Retorna o objeto do grupo recém-criado (o backend deve adicionar o usuário logado automaticamente como membro e admin).
+
+2.3. Adicionar Membro ao Grupo
+Endpoint: POST /groups/:groupId/members
+Parâmetro de Rota: groupId (ID do grupo)
+Body:
+code
+JSON
+{
+  "email": "maria@email.com"
+}
+Retorno (200 OK): Retorna o objeto do Grupo atualizado.
+
+2.4. Remover Membro do Grupo
+Endpoint: DELETE /groups/:groupId/members/:userId
+Parâmetros de Rota: groupId, userId
+Retorno (204 No Content) ou o objeto do Grupo atualizado.
+
+2.5. Alternar Status de Admin (Promover/Rebaixar)
+Endpoint: PATCH /groups/:groupId/members/:userId/role
+Body:
+code
+JSON
+{
+  "isAdmin": true 
+}
+Retorno (200 OK): Retorna o objeto do Grupo atualizado.
+
+🛒 3. Listas de Compras (Shopping Lists)
+
+3.1. Listar Todas as Listas (dos grupos do usuário)
+Endpoint: GET /lists
+Retorno (200 OK):
+code
+JSON
+[
+  {
+    "id": "l-123",
+    "name": "Churrasco de Domingo",
+    "groupId": "g-123",
+    "status": "ativa", // ou "concluida"
+    "items": [], // Array de ListItems (veja a estrutura abaixo)
+    "createdAt": "2026-03-14T10:00:00.000Z",
+    "updatedAt": "2026-03-14T10:00:00.000Z"
+  }
+]
+
+3.2. Criar Lista de Compras
+Endpoint: POST /lists
+Body:
+code
+JSON
+{
+  "name": "Churrasco de Domingo",
+  "groupId": "g-123"
+}
+Retorno (201 Created): Retorna o objeto da lista criada.
+
+3.3. Finalizar Lista (Mudar Status)
+Endpoint: PATCH /lists/:listId/status
+Body:
+code
+JSON
+{
+  "status": "concluida"
+}
+Retorno (200 OK): Retorna a lista atualizada.
+
+3.4. Deletar Lista
+Endpoint: DELETE /lists/:listId
+Retorno (204 No Content)
+
+🍎 4. Itens da Lista (List Items)
+
+4.1. Adicionar Item à Lista
+Endpoint: POST /lists/:listId/items
+Body:
+code
+JSON
+{
+  "productId": "789101010",
+  "quantity": 2,
+  "currentPrice": 0,
+  "product": {
+    "id": "789101010",
+    "name": "Coca Cola 2L",
+    "category": "Bebidas",
+    "imageUrl": "https://...",
+    "defaultPrice": 0
+  }
+}
+Retorno (201 Created):
+code
+JSON
+{
+  "id": "li-999",
+  "productId": "789101010",
+  "product": { /* ... */ },
+  "quantity": 2,
+  "currentPrice": 0,
+  "isChecked": false,
+  "approvalStatus": "pendente",
+  "suggestedById": "u-123",
+  "suggestedByName": "João Silva"
+}
+
+4.2. Atualizar Propriedades do Item (Aprovação, Check, Preço, Quantidade)
+Para simplificar o backend, você pode criar um único endpoint PATCH que aceita atualizações parciais do item.
+Endpoint: PATCH /lists/:listId/items/:itemId
+Body (Envie apenas o que mudou):
+code
+JSON
+{
+  "approvalStatus": "aprovado" 
+  // OU "isChecked": true
+  // OU "currentPrice": 15.90
+  // OU "quantity": 3
+}
+Retorno (200 OK): Retorna o Item atualizado.
+
+4.3. Remover Item da Lista
+Endpoint: DELETE /lists/:listId/items/:itemId
+Retorno (204 No Content)
+
+📦 5. Catálogo de Produtos (Opcional)
+Atualmente o frontend busca direto da API do Open Food Facts e salva no localStorage. Se o seu backend for assumir o papel de cache/banco de produtos para evitar bater na API externa toda hora:
+
+5.1. Salvar/Garantir que Produto Existe
+Endpoint: POST /products
+Body:
+code
+JSON
+{
+  "id": "789101010",
+  "name": "Coca Cola 2L",
+  "category": "Bebidas",
+  "imageUrl": "https://...",
+  "defaultPrice": 0
+}
+Retorno (200 OK ou 201 Created): Retorna o produto.
+
+5.2. Listar Produtos Salvos
+Endpoint: GET /products
+Retorno (200 OK): Array de Produtos.
